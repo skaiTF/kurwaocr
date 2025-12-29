@@ -1,0 +1,7 @@
+mss
+numpy
+opencv-python
+pytesseract
+pygetwindow
+deep-translator
+pillow
