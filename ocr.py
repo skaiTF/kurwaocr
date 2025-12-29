@@ -1,4 +1,5 @@
 import time
+import re
 import cv2
 import mss
 import numpy as np
@@ -69,6 +70,50 @@ def calculate_similarity(img1, img2):
     res = cv2.matchTemplate(img1, img2, cv2.TM_CCOEFF_NORMED)
     return res[0][0]
 
+def clean_ocr_output(text):
+    """
+    Cleans OCR output by removing common Discord chat timestamps, 
+    usernames, and OCR noise artifacts.
+    """
+    lines = text.split('\n')
+    cleaned_lines = []
+    
+    # Regex for the timestamp header: "Yesterday at HH:MM"
+    # Matches "User Yesterday at 17:40" or just "Yesterday at 17:40"
+    header_pattern = re.compile(r'(.*)(?i)(Yesterday|Today)\s+at\s+\d{1,2}:\d{2}')
+    
+    # Regex for standalone time: "HH:MM"
+    time_pattern = re.compile(r'\b\d{1,2}:\d{2}\b')
+    
+    # Garbage patterns
+    garbage_patterns = [
+        r'1\s*@',
+        r'1\s*©',
+        r'\$',
+        r'w\s*\*',
+        r'^\W{1,2}$' # Lines that are just 1-2 symbols (likely noise)
+    ]
+    
+    for line in lines:
+        line = line.strip()
+        if not line:
+            continue
+            
+        # Remove header pattern (User + Timestamp)
+        line = header_pattern.sub('', line)
+        
+        # Remove standalone times
+        line = time_pattern.sub('', line)
+        
+        # Remove garbage
+        for g in garbage_patterns:
+            line = re.sub(g, '', line)
+            
+        if line.strip():
+            cleaned_lines.append(line.strip())
+            
+    return " ".join(cleaned_lines)
+
 def main():
     print("--- Discord OCR Translator Started ---")
     print("Waiting for Discord window...")
@@ -104,7 +149,6 @@ def main():
 
         # Check for valid dimensions (prevents crash if window is minimized/tiny)
         if scan_area["width"] <= 0 or scan_area["height"] <= 0:
-            # print(f"Invalid scan area: {scan_area}") # DEBUG
             time.sleep(1)
             continue
 
